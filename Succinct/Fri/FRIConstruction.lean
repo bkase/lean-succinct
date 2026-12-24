@@ -271,8 +271,7 @@ theorem fri_folding_preserves_proximity
     have h2x := hx ⟨2 * (x : ℕ), by omega⟩
     have h2x1 := hx ⟨2 * (x : ℕ) + 1, by omega⟩
     simp_all +decide [Nat.add_div, SuccinctProofs.friFold, sub_eq_iff_eq_add]
-  rw [← Set.toFinset_card, ← Set.toFinset_card]
-  exact (Finset.card_le_card h1).trans Finset.card_image_le
+  simpa only [hammingNorm, Set.toFinset_ofPred] using (Finset.card_le_card h1).trans Finset.card_image_le
 
 end FRIFoldingProximity
 
@@ -339,7 +338,7 @@ theorem fri_distance_accumulation
   obtain ⟨ v', hv', hv ⟩ := h_close
   refine' ⟨ _, ⟨ v', hv', rfl ⟩, _ ⟩
   unfold SuccinctProofs.weightVec at hv ⊢
-  rw [ Fintype.card_subtype ] at hv ⊢
+  simp only [hammingNorm] at hv ⊢
   refine' le_trans _ ( Nat.le_succ_of_le hv )
   refine' le_trans ( Finset.card_le_card _ ) _
   exact Finset.image ( fun i : Fin k => ⟨ i.val / 2, Nat.div_lt_of_lt_mul <| by omega ⟩ ) ( Finset.filter ( fun i : Fin k => ( v - v' ) i ≠ 0 ) Finset.univ )
@@ -420,8 +419,7 @@ lemma query_detection_core
     ∀ w ∈ V, Fintype.card {i : Fin k | (v - w) i ≠ 0} ≥ d := by
   intro w hw
   have h_weight : ∥v - w∥₀ ≥ d := h_dist w hw
-  rw [weightVec] at h_weight
-  exact h_weight
+  simpa [weightVec, hammingNorm, Fintype.card_subtype] using h_weight
 
 /-- **LEMMA**: Query Completeness (Local Proof)
 
@@ -567,8 +565,8 @@ lemma multi_round_inductive_step
     have h2x := hx ⟨2 * (x : ℕ), by have := x.isLt; omega⟩
     have h2x1 := hx ⟨2 * (x : ℕ) + 1, by have := x.isLt; omega⟩
     simp_all +decide [Nat.add_div, SuccinctProofs.friFold, sub_eq_iff_eq_add]
-  rw [← Set.toFinset_card, ← Set.toFinset_card]
-  exact ((Finset.card_le_card h1).trans Finset.card_image_le).trans (Nat.le_succ _)
+  simpa only [hammingNorm, Set.toFinset_ofPred] using
+    ((Finset.card_le_card h1).trans Finset.card_image_le).trans (Nat.le_succ _)
 
 end FRIMultiRoundInductiveStep
 
@@ -1059,7 +1057,10 @@ lemma weight_le_of_subset_vec
     (x y : Vec F k)
     (h : {i : Fin k | x i ≠ 0} ⊆ {i : Fin k | y i ≠ 0}) :
     ∥x∥₀ ≤ ∥y∥₀ := by
-  exact Set.card_le_card h
+  simp only [weightVec, hammingNorm]
+  exact Finset.card_le_card fun i hi => by
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi ⊢
+    exact h hi
 
 /-- **LEMMA**: Weight of zero is zero (Aristotle Batch 136)
 

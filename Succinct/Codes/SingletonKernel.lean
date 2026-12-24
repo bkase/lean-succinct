@@ -180,6 +180,9 @@ lemma nullspace_vector_has_bounded_support
     subst h_m
     rw [hS'_card, hS_card] at h
     have hstep : G.m - (k - 1) ≤ G.m - k + 1 := by omega
+    have h' : hammingNorm (Matrix.mulVec G.G x) = Fintype.card ↑{i | Matrix.mulVec G.G x i ≠ 0} := by
+      simp [hammingNorm, Fintype.card_subtype]
+    rw [h']
     exact h.trans hstep
 
 -- Note: nullspace_to_codeword is no longer needed because

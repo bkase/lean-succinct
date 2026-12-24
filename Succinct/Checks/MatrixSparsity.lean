@@ -22,9 +22,8 @@ def columnCombination (X : Mat F k n) (G : Mat F m n) (r : Fin m) : Vec F k :=
 
 lemma weightVec_sub_le (x y : Vec F k) :
     weightVec (x - y) ≤ weightVec x + weightVec y := by
-  have hneg : weightVec (-y) = weightVec y := by
-    simp [weightVec, Fintype.card_subtype]
-  simpa [sub_eq_add_neg, hneg] using weightVec_triangle x (-y)
+  have h := hammingDist_triangle_right x y 0
+  rwa [hammingDist_zero_right, hammingDist_zero_right, hammingDist_eq_hammingNorm_sub] at h
 
 lemma weightVec_smul_le (a : F) (x : Vec F k) :
     weightVec (a • x) ≤ weightVec x := by
@@ -47,7 +46,7 @@ lemma columnCombination_mem (Y : Mat F k n) (G : Mat F m n) (r : Fin m)
 
 lemma combination_weight_le_rows (X : Mat F k n) (G : Mat F m n) (r : Fin m) :
     weightVec (columnCombination X G r) ≤ nonZeroRows X := by
-  simp only [weightVec, nonZeroRows, Fintype.card_subtype]
+  simp only [weightVec, nonZeroRows, hammingNorm]
   apply Finset.card_le_card
   intro i hi
   simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi ⊢
@@ -59,12 +58,11 @@ lemma combination_weight_le_rows (X : Mat F k n) (G : Mat F m n) (r : Fin m) :
 lemma code_zero_count_le (G : Mat F m n) (d : ℕ)
     (hG : codeHasDistanceAtLeast G d) (x : Vec F n) (hx : x ≠ 0) :
     (Finset.univ.filter fun r => Matrix.mulVec G x r = 0).card ≤ m - d := by
-  have hd := hG x hx
+  have hd := hG.le_hammingNorm x hx
   have hc := Finset.card_filter_add_card_filter_not
     (s := (Finset.univ : Finset (Fin m))) (fun r => Matrix.mulVec G x r = 0)
-  simp [weightVec, Fintype.card_subtype] at hd
+  simp only [hammingNorm, ne_eq] at hd
   simp only [Finset.card_univ, Fintype.card_fin] at hc
-  simp only [Mat.mulVec_apply] at hc ⊢
   omega
 
 /-- Matrix sparsity check, in counting form (§3.2.2). -/
@@ -74,10 +72,10 @@ theorem matrix_sparsity_count (G : Mat F m n) (d : ℕ)
     (Finset.univ.filter fun r => weightVec (columnCombination X G r) ≤ q).card ≤
       (q + 1) * (m - d) := by
   classical
-  have hcard : q + 1 ≤ (Finset.univ.filter fun i => X.row i ≠ 0).card := by
-    simpa [nonZeroRows, Fintype.card_subtype] using hX
+  have hcard : q + 1 ≤ (Finset.univ.filter fun i => X i ≠ 0).card := by
+    simpa [nonZeroRows, hammingNorm] using hX
   obtain ⟨s, hs, hsize⟩ := Finset.exists_subset_card_eq hcard
-  let zeros (i : Fin k) := Finset.univ.filter fun r => Matrix.mulVec G (X.row i) r = 0
+  let zeros (i : Fin k) := Finset.univ.filter fun r => Matrix.mulVec G (X i) r = 0
   have hcover : (Finset.univ.filter fun r => weightVec (columnCombination X G r) ≤ q) ⊆
       s.biUnion zeros := by
     intro r hr
@@ -88,18 +86,18 @@ theorem matrix_sparsity_count (G : Mat F m n) (d : ℕ)
       apply h
       apply Finset.mem_biUnion.mpr
       refine ⟨i, hi, ?_⟩
-      have heq : Matrix.mulVec G (X.row i) r = columnCombination X G r i := by
-        simp [columnCombination, Mat.mulVec_apply, Mat.row, mul_comm]
+      have heq : Matrix.mulVec G (X i) r = columnCombination X G r i := by
+        simp [columnCombination, Mat.mulVec_apply, mul_comm]
       exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, heq.trans hz⟩
     have hle : s.card ≤ weightVec (columnCombination X G r) := by
-      simp only [weightVec, Fintype.card_subtype]
+      simp only [weightVec, hammingNorm]
       exact Finset.card_le_card (fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, hn i hi⟩)
     omega
   calc
     _ ≤ (s.biUnion zeros).card := Finset.card_le_card hcover
     _ ≤ ∑ i ∈ s, (zeros i).card := Finset.card_biUnion_le
     _ ≤ ∑ _i ∈ s, (m - d) := Finset.sum_le_sum fun i hi =>
-      code_zero_count_le G d hG (X.row i) (Finset.mem_filter.mp (hs hi)).2
+      code_zero_count_le G d hG (X i) (Finset.mem_filter.mp (hs hi)).2
     _ = (q + 1) * (m - d) := by simp [hsize]
 
 /-- Convert a finite bad-challenge count into the paper's probability bound. -/

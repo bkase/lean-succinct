@@ -56,7 +56,7 @@ The Reed-Solomon instance pairs evaluation points as `(a, -a)` and passes to `aÂ
 
 `Succinct.lean` re-exports the library. The existing `Codes/` modules contain the coding-theory preliminaries, including interpolation.
 
-Mathlib supplies the Hamming-distance triangle inequality and polynomial evaluation bounds. The matrix proofs also use its basis and kernel results. SPLAT keeps its coefficient-vector encoders and message-based code distance. An encoder with a nonzero kernel has distance zero. The zero subspace has distance infinity.
+Mathlib supplies `hammingNorm`/`hammingDist`, the Hamming-distance triangle inequality, and polynomial evaluation bounds. The matrix proofs also use its basis and kernel results. The public FRI statements in `Challenge.lean` express subspace minimum distance (`subspaceDistance`), Reed-Solomon subspaces (`rsSpace`), and row/vector proximity directly in Mathlib's `hammingDist` and `Submodule.span` terms, while requiring injective generators (`Function.Injective G.mulVec`) alongside subspace distance for challenge codes. The zero subspace has distance infinity.
 
 ## Build and verification
 

@@ -149,7 +149,7 @@ lemma weight_le_of_subset_zeros
     intro hiS
     exact hi (h i hiS)
   calc weightVec v = (Set.toFinset {i : Fin m | v i ≠ 0}).card := by
-        simp [weightVec, Set.toFinset_card]
+        simp [weightVec, hammingNorm, Set.toFinset_card]
     _ ≤ (Sᶜ : Finset (Fin m)).card := Finset.card_mono htoFin
     _ = m - S.card := by rw [Finset.card_compl, Fintype.card_fin]
 

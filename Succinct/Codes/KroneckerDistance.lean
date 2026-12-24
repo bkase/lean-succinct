@@ -161,7 +161,12 @@ private def fromGatedCode (C : KroneckerGated.LinearCode F) : LinearCode F :=
   { m := C.m, n := C.n, G := C.G }
 
 private lemma distance_eq_gated (C : LinearCode F) :
-    distance C = KroneckerGated.distance (toGatedCode C) := rfl
+    distance C = KroneckerGated.distance (toGatedCode C) := by
+  unfold distance KroneckerGated.distance
+  congr 1
+  ext w
+  simp only [Set.mem_ofPred_eq, weightVec, hammingNorm, KroneckerGated.weightVec, Fintype.card_subtype]
+  rfl
 
 private lemma kroneckerCode_eq_gated (G' G : LinearCode F) :
     toGatedCode (kroneckerCode G' G) = KroneckerGated.kroneckerCode (toGatedCode G') (toGatedCode G) := rfl

@@ -16,26 +16,28 @@ variable {k n m : ℕ}
 /-- A vector lies within Hamming distance `q` of the subspace. -/
 @[expose]
 def vectorClose (x : Vec F k) (V : Submodule F (Vec F k)) (q : ℕ) : Prop :=
-  ∃ y ∈ V, weightVec (x - y) ≤ q
+  ∃ y ∈ V, hammingDist x y ≤ q
 
 lemma subspace_low_weight_eq_zero (V : Submodule F (Vec F k))
     (x : Vec F k) (hx : x ∈ V)
-    (hw : (weightVec x : WithTop ℕ) < subspaceDistance V) : x = 0 := by
+    (hw : (hammingNorm x : ℕ∞) < subspaceDistance V) : x = 0 := by
   by_contra hn
-  have hd : subspaceDistance V ≤ (weightVec x : WithTop ℕ) :=
-    sInf_le ⟨x, hx, hn, rfl⟩
-  exact not_lt_of_ge hd hw
+  exact not_lt_of_ge (subspaceDistance_le_hammingNorm V hx hn) hw
 
 /-- In the near-code regime, every passing projection decodes to the projection of `Y`.
 This is Wootters's strengthening in Appendix C.1; the strict inequality matters. -/
 lemma near_code_projection (X Y : Mat F k n) (G : Mat F m n)
     (V : Submodule F (Vec F k)) (q : ℕ)
     (hY : ∀ j, col Y j ∈ V)
-    (hnear : ((nonZeroRows (X - Y) + q : ℕ) : WithTop ℕ) < subspaceDistance V)
+    (hnear : ((hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) + q : ℕ) : ℕ∞) <
+      subspaceDistance V)
     (r : Fin m) (hr : vectorClose (columnCombination X G r) V q) :
-    weightVec (columnCombination (X - Y) G r) ≤ q := by
+    hammingNorm (columnCombination (X - Y) G r) ≤ q := by
   obtain ⟨z, hz, hdist⟩ := hr
-  have hw : weightVec (z - columnCombination Y G r) ≤ nonZeroRows (X - Y) + q := by
+  rw [hammingDist_eq_hammingNorm_sub] at hdist
+  have hnear' : ((nonZeroRows (X - Y) + q : ℕ) : ℕ∞) < subspaceDistance V := by
+    rwa [nonZeroRows_sub_eq_hammingDist]
+  have hw : hammingNorm (z - columnCombination Y G r) ≤ nonZeroRows (X - Y) + q := by
     have heq : z - columnCombination Y G r =
         columnCombination (X - Y) G r - (columnCombination X G r - z) := by
       rw [columnCombination_sub]; abel
@@ -44,7 +46,7 @@ lemma near_code_projection (X Y : Mat F k n) (G : Mat F m n)
       (Nat.add_le_add (combination_weight_le_rows _ _ _) hdist)
   have hzero := subspace_low_weight_eq_zero V (z - columnCombination Y G r)
     (V.sub_mem hz (columnCombination_mem Y G r V hY))
-    ((WithTop.coe_le_coe.mpr hw).trans_lt hnear)
+    ((WithTop.coe_le_coe.mpr hw).trans_lt hnear')
   have heq : z = columnCombination Y G r := sub_eq_zero.mp hzero
   simpa [columnCombination_sub, heq] using hdist
 
@@ -53,7 +55,8 @@ theorem subspace_distance_check_near_code (G : Mat F m n) (d : ℕ)
     (hG : codeHasDistanceAtLeast G d) (hm : 0 < m) (hd : d ≤ m)
     (V : Submodule F (Vec F k)) (X : Mat F k n) (q : ℕ)
     (hnear : ∃ Y : Mat F k n, (∀ j, col Y j ∈ V) ∧
-      ((nonZeroRows (X - Y) + q : ℕ) : WithTop ℕ) < subspaceDistance V) :
+      ((hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) + q : ℕ) : ℕ∞) <
+        subspaceDistance V) :
     Succinct.Prob.ProbImpEv (uniformOn (Set.univ : Set (Fin m)))
       {r | vectorClose (columnCombination X G r) V q}
       {_r | qCloseToSubspace X V q}
@@ -64,6 +67,7 @@ theorem subspace_distance_check_near_code (G : Mat F m n) (d : ℕ)
   intro r hr
   refine ⟨near_code_projection X Y G V q hY hnear r hr.1, ?_⟩
   intro hrows
+  rw [nonZeroRows_sub_eq_hammingDist] at hrows
   exact hr.2 ⟨Y, hY, hrows⟩
 
 /-- More than `m - d` code rows contain two independent rows. -/
@@ -97,6 +101,7 @@ lemma two_projection_close (X : Mat F k 2) (G : Mat F m 2)
   classical
   obtain ⟨yr, hyr, her⟩ := hr
   obtain ⟨ys, hys, hes⟩ := hs
+  rw [hammingDist_eq_hammingNorm_sub] at her hes
   let det := G r 0 * G s 1 - G r 1 * G s 0
   let y₀ := det⁻¹ • (G s 1 • yr - G r 1 • ys)
   let y₁ := det⁻¹ • (G r 0 • ys - G s 0 • yr)
@@ -108,7 +113,7 @@ lemma two_projection_close (X : Mat F k 2) (G : Mat F m 2)
     · exact V.smul_mem _ (V.sub_mem (V.smul_mem _ hys) (V.smul_mem _ hyr))
   · let er := columnCombination X G r - yr
     let es := columnCombination X G s - ys
-    have hsupport : (Finset.univ.filter fun i => (X - Y).row i ≠ 0) ⊆
+    have hsupport : (Finset.univ.filter fun i => X i ≠ Y i) ⊆
         (Finset.univ.filter fun i => er i ≠ 0) ∪
         (Finset.univ.filter fun i => es i ≠ 0) := by
       intro i hi
@@ -124,16 +129,15 @@ lemma two_projection_close (X : Mat F k 2) (G : Mat F m 2)
       apply hi
       funext j
       fin_cases j
-      · change X i 0 - det⁻¹ * (G s 1 * yr i - G r 1 * ys i) = 0
-        apply sub_eq_zero.mpr
+      · change X i 0 = det⁻¹ * (G s 1 * yr i - G r 1 * ys i)
         apply (eq_inv_mul_iff_mul_eq₀ hdet).mpr
         linear_combination G s 1 * hr₀ - G r 1 * hs₀
-      · change X i 1 - det⁻¹ * (G r 0 * ys i - G s 0 * yr i) = 0
-        apply sub_eq_zero.mpr
+      · change X i 1 = det⁻¹ * (G r 0 * ys i - G s 0 * yr i)
         apply (eq_inv_mul_iff_mul_eq₀ hdet).mpr
         linear_combination G r 0 * hs₀ - G s 0 * hr₀
-    have hrows : nonZeroRows (X - Y) ≤ weightVec er + weightVec es := by
-      simp only [nonZeroRows, weightVec, Fintype.card_subtype]
+    have hrows : hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) ≤
+        hammingNorm er + hammingNorm es := by
+      simp only [hammingDist, hammingNorm]
       exact (Finset.card_le_card hsupport).trans (Finset.card_union_le _ _)
     dsimp [er, es] at hrows
     omega
@@ -142,7 +146,7 @@ lemma two_projection_close (X : Mat F k 2) (G : Mat F m 2)
 theorem subspace_distance_check_two_col (G : Mat F m 2) (d : ℕ)
     (hG : codeHasDistanceAtLeast G d) (hm : 0 < m) (hd : d ≤ m)
     (V : Submodule F (Vec F k)) (X : Mat F k 2) (q : ℕ)
-    (hq : ((4 * q : ℕ) : WithTop ℕ) < subspaceDistance V) :
+    (hq : ((4 * q : ℕ) : ℕ∞) < subspaceDistance V) :
     Succinct.Prob.ProbImpEv (uniformOn (Set.univ : Set (Fin m)))
       {r | vectorClose (columnCombination X G r) V q}
       {_r | qCloseToSubspace X V q}
@@ -158,6 +162,7 @@ theorem subspace_distance_check_two_col (G : Mat F m 2) (d : ℕ)
       (Finset.mem_filter.mp hr).2 (Finset.mem_filter.mp hs).2
     apply subspace_distance_check_near_code G d hG hm hd V X q
     refine ⟨Y, hY, ?_⟩
-    exact (WithTop.coe_le_coe.mpr (show nonZeroRows (X - Y) + q ≤ 4 * q by omega)).trans_lt hq
+    exact (WithTop.coe_le_coe.mpr
+      (show hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) + q ≤ 4 * q by omega)).trans_lt hq
 
 end SuccinctProofs
