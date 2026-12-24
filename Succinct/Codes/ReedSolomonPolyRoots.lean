@@ -49,26 +49,17 @@ lemma poly_roots_bound_mathlib {p : Polynomial F} (hDeg : p.natDegree < n) :
   exact le_trans (Multiset.toFinset_card_le _)
     (Nat.le_pred_of_lt (lt_of_le_of_lt (Polynomial.card_roots' _) hDeg))
 
-/-- **Main theorem**: A degree < n polynomial has at most n-1 roots in F.
+/-- **Main theorem**: A nonzero polynomial of degree `< n` has at most `n - 1`
+distinct roots in `F`.
 
     This is the key lemma for Reed-Solomon distance.
     Combines the subset relation with mathlib's root bound. -/
-theorem poly_roots_bound {p : Polynomial F} (hDeg : p.natDegree < n) :
+theorem poly_roots_bound {p : Polynomial F} (hp : p ≠ 0) (hDeg : p.natDegree < n) :
     {β : F | p.eval β = 0}.ncard ≤ n - 1 := by
-  by_cases hp : p = 0
-  · simp only [hp, Polynomial.eval_zero, Set.setOf_true, Set.ncard_univ]
-    by_cases hF : Finite F
-    · exact le_trans (Nat.card_le_one_iff_subsingleton.mpr (by
-        haveI := hF
-        simp only [Polynomial.natDegree_zero] at hDeg
-        omega)).le (Nat.sub_le n 1)
-    · simp only [not_finite_iff_infinite] at hF
-      haveI := hF
-      simp only [Nat.card_eq_zero_of_infinite, Nat.zero_le]
-  · have h_card_subset_le_p_roots_bound : {β : F | p.eval β = 0}.ncard ≤ (p.roots.toFinset).card := by
-      rw [← Set.ncard_coe_finset]
-      exact Set.ncard_le_ncard fun x hx => root_in_roots_finset hp hx
-    exact h_card_subset_le_p_roots_bound.trans (poly_roots_bound_mathlib hDeg)
+  have h_card_subset_le_p_roots_bound : {β : F | p.eval β = 0}.ncard ≤ (p.roots.toFinset).card := by
+    rw [← Set.ncard_coe_finset]
+    exact Set.ncard_le_ncard fun x hx => root_in_roots_finset hp hx
+  exact h_card_subset_le_p_roots_bound.trans (poly_roots_bound_mathlib hDeg)
 
 end PolynomialRoots
 

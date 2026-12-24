@@ -33,15 +33,14 @@ variable {n : ℕ}
     The function uses Fintype.equivFin to create the bijection. -/
 @[expose]
 def tupleEnum : Fin (Fintype.card (Fin n → F)) → (Fin n → F) :=
-  fun i => Fintype.equivFin (Fin n → F) i
+  fun i => (Fintype.equivFin (Fin n → F)).symm i
 
 /-- A Hadamard code has ALL possible n-tuples as rows of the generator matrix.
 
     Block length: |F|ⁿ (all possible n-tuples)
     Message dimension: n
     Generator matrix: Row i is the i-th n-tuple from the enumeration -/
-@[expose]
-def hadamardCode : LinearCode F where
+abbrev hadamardCode : LinearCode F where
   m := Fintype.card (Fin n → F)  -- block length is |F|ⁿ
   n := n                            -- message dimension
   G := fun (row : Fin (Fintype.card (Fin n → F))) (j : Fin n) => (tupleEnum row) j
