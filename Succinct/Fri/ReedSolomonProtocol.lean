@@ -14,17 +14,49 @@ namespace SuccinctProofs
 variable {F : Type*} [Field F] [DecidableEq F]
 variable {k s : ℕ}
 
-/-- Evaluations of polynomials with fewer than `s` coefficients. -/
+/-- Reed-Solomon code at evaluation points `a` with dimension bound `s`, matching
+`LinearCode.reedSolomon` (`Submodule.span` of the monomial columns `a i ^ j`). -/
 @[expose]
-def rsSpace (a : Vec F k) (s : ℕ) : Submodule F (Vec F k) where
-  carrier := {v | ∃ c : Fin s → F, v = reedSolomonEval a c}
-  zero_mem' := ⟨0, by ext; simp [reedSolomonEval]⟩
-  add_mem' := by
-    rintro v w ⟨c, rfl⟩ ⟨d, rfl⟩
-    exact ⟨c + d, by ext; simp [reedSolomonEval, add_mul, Finset.sum_add_distrib]⟩
-  smul_mem' := by
-    rintro r v ⟨c, rfl⟩
-    exact ⟨r • c, by ext; simp [reedSolomonEval, Finset.mul_sum, mul_assoc]⟩
+def rsSpace (a : Vec F k) (s : ℕ) : Submodule F (Vec F k) :=
+  Submodule.span F (Set.range fun (j : Fin s) (i : Fin k) => a i ^ j.val)
+
+lemma mem_rsSpace_iff_eval (a : Vec F k) (s : ℕ) (v : Vec F k) :
+    v ∈ rsSpace a s ↔ ∃ c : Fin s → F, v = reedSolomonEval a c := by
+  simp only [rsSpace, Submodule.mem_span_range_iff_exists_fun]
+  constructor
+  · rintro ⟨c, rfl⟩
+    exact ⟨c, by ext i; simp [reedSolomonEval, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]⟩
+  · rintro ⟨c, rfl⟩
+    exact ⟨c, by ext i; simp [reedSolomonEval, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]⟩
+
+lemma rsSpace_eq_degreeLT_map (a : Vec F k) (s : ℕ) :
+    rsSpace a s = (Polynomial.degreeLT F s).map (LinearMap.pi fun i => Polynomial.leval (a i)) := by
+  ext v
+  rw [mem_rsSpace_iff_eval]
+  simp only [Submodule.mem_map, Polynomial.mem_degreeLT]
+  constructor
+  · rintro ⟨c, rfl⟩
+    refine ⟨∑ j : Fin s, Polynomial.monomial j.val (c j), ?_, ?_⟩
+    · by_cases hp : (∑ j : Fin s, Polynomial.monomial j.val (c j)) = 0
+      · simp [hp]
+      · refine (Polynomial.natDegree_lt_iff_degree_lt hp).mp ?_
+        cases s with
+        | zero => simp at hp
+        | succ s =>
+          have hle := Polynomial.natDegree_sum_le_of_forall_le Finset.univ
+            (fun j : Fin (s + 1) => Polynomial.monomial j.val (c j)) fun j _ =>
+              (Polynomial.natDegree_monomial_le _).trans (Nat.le_of_lt_succ j.isLt)
+          omega
+    · ext i
+      simp [reedSolomonEval, Polynomial.eval_finsetSum]
+  · rintro ⟨p, hp, rfl⟩
+    refine ⟨fun j => p.coeff j.val, ?_⟩
+    ext i
+    by_cases hp0 : p = 0
+    · simp [hp0, reedSolomonEval]
+    · have hdeg : p.natDegree < s := (Polynomial.natDegree_lt_iff_degree_lt hp0).mpr hp
+      change p.eval (a i) = ∑ j : Fin s, p.coeff j.val * a i ^ j.val
+      rw [Polynomial.eval_eq_sum_range' hdeg, ← Fin.sum_univ_eq_sum_range]
 
 /-- Even coefficients of an even-length coefficient vector. -/
 @[expose]
@@ -70,8 +102,8 @@ lemma rs_join_mem (a : Vec F k) (x y : Vec F k)
     (hx : x ∈ rsSpace (fun i => a i ^ 2) s) (hy : y ∈ rsSpace (fun i => a i ^ 2) s) :
     Fin.append (fun i => x i + a i * y i) (fun i => x i - a i * y i) ∈
       rsSpace (Fin.append a (-a)) (2 * s) := by
-  obtain ⟨c, rfl⟩ := hx
-  obtain ⟨d, rfl⟩ := hy
+  obtain ⟨c, rfl⟩ := (mem_rsSpace_iff_eval _ _ _).mp hx
+  obtain ⟨d, rfl⟩ := (mem_rsSpace_iff_eval _ _ _).mp hy
   let b : Fin (2 * s) → F := fun i =>
     if i.val % 2 = 0 then c ⟨i.val / 2, by omega⟩ else d ⟨i.val / 2, by omega⟩
   have he : rsEven b = c := by ext i; simp [rsEven, b]
@@ -83,6 +115,7 @@ lemma rs_join_mem (a : Vec F k) (x y : Vec F k)
     apply Fin.ext
     dsimp
     omega
+  rw [mem_rsSpace_iff_eval]
   refine ⟨b, ?_⟩
   rw [rs_halving_decomposition, he, ho]
 
@@ -95,11 +128,12 @@ theorem rs_halving_splits (a : Vec F k) (v : Vec F (k + k))
     (hv : v ∈ rsSpace (Fin.append a (-a)) (2 * s)) :
     ∃ X : Mat F k 2, (∀ j, col X j ∈ rsSpace (fun i => a i ^ 2) s) ∧
       reconstruct (halvingT₀ k) (halvingT₁ a) X = v := by
-  obtain ⟨c, rfl⟩ := hv
+  obtain ⟨c, rfl⟩ := (mem_rsSpace_iff_eval _ _ _).mp hv
   let x := reedSolomonEval (fun i => a i ^ 2) (rsEven c)
   let y := reedSolomonEval (fun i => a i ^ 2) (rsOdd c)
   refine ⟨fun i j => ![x i, y i] j, ?_, ?_⟩
   · intro j
+    rw [mem_rsSpace_iff_eval]
     fin_cases j
     · exact ⟨rsEven c, rfl⟩
     · exact ⟨rsOdd c, rfl⟩
@@ -110,13 +144,14 @@ theorem rs_halving_splits (a : Vec F k) (v : Vec F (k + k))
 Mathlib's polynomial uniqueness theorem bounds the number of zero evaluations. -/
 theorem rsSpace_distance (a : Vec F k) (ha : Function.Injective a)
     (hs : 0 < s) (hle : s ≤ k) :
-    ((k - s + 1 : ℕ) : WithTop ℕ) ≤ subspaceDistance (rsSpace a s) := by
+    ((k - s + 1 : ℕ) : ℕ∞) ≤ subspaceDistance (rsSpace a s) := by
   classical
-  apply le_sInf
-  rintro w ⟨v, ⟨c, rfl⟩, hv, rfl⟩
+  rw [le_subspaceDistance_iff]
+  intro v hv hv0
+  obtain ⟨c, rfl⟩ := (mem_rsSpace_iff_eval _ _ _).mp hv
   let Z := {i : Fin k // reedSolomonEval a c i = 0}
-  have hc : weightVec (reedSolomonEval a c) = k - Fintype.card Z := by
-    simpa only [weightVec, Z, Fintype.card_fin, Fintype.card_subtype,
+  have hc : hammingNorm (reedSolomonEval a c) = k - Fintype.card Z := by
+    simpa only [hammingNorm, Z, Fintype.card_fin, Fintype.card_subtype,
       Set.mem_ofPred_eq] using
       Fintype.card_subtype_compl (fun i : Fin k => reedSolomonEval a c i = 0)
   have hz : Fintype.card Z < s := by
@@ -126,11 +161,11 @@ theorem rsSpace_distance (a : Vec F k) (ha : Function.Injective a)
       (ha.comp Subtype.val_injective) (fun i : Z => by
         simpa [polyOfVec_eval, evalPolyOfVec, reedSolomonEval, Function.comp_apply] using i.property)
       ((polyOfVec_natDegree_lt c hs).trans_le (by omega : s ≤ Fintype.card Z))
-    apply hv
+    apply hv0
     ext i
     simpa [polyOfVec_eval, evalPolyOfVec, reedSolomonEval] using
       congrArg (fun p : Polynomial F => p.eval (a i)) hp
-  exact_mod_cast (show k - s + 1 ≤ weightVec (reedSolomonEval a c) by rw [hc]; omega)
+  exact_mod_cast (show k - s + 1 ≤ hammingNorm (reedSolomonEval a c) by rw [hc]; omega)
 
 /-- The recursive prover's even/odd columns give the existing `friFold` operation.
 The domain is written with adjacent pairs here, rather than the block order used by `rsSpace`. -/
@@ -169,8 +204,9 @@ theorem rs_honest_fold_mem (points : Vec F (2 * k)) (a : Vec F k)
     (ha : ∀ j, a j ≠ 0) (h2 : (2 : F) ≠ 0) :
     (fun j : Fin k => friFold (reedSolomonEval points c) alpha points (by omega)
       ⟨j.val, by omega⟩) ∈ rsSpace (fun i => a i ^ 2) s :=
-  ⟨fun i => rsEven c i + alpha * rsOdd c i,
-    rs_honest_fold_eq points a c alpha hk hpos hneg ha h2⟩
+  (mem_rsSpace_iff_eval _ _ _).mpr
+    ⟨fun i => rsEven c i + alpha * rsOdd c i,
+      rs_honest_fold_eq points a c alpha hk hpos hneg ha h2⟩
 
 /-- A repeated-squaring Reed-Solomon chain with the distance and threshold conditions
 needed at each reduction. The parent domain is `(a, -a)` and the child domain is `a²`. -/

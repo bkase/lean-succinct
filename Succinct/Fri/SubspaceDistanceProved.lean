@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Data.Finset.Card
+public import Mathlib.Data.ENat.Lattice
 public import Mathlib.LinearAlgebra.Matrix.DotProduct
 public import Mathlib.LinearAlgebra.Matrix.Notation
 public import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv
@@ -33,34 +34,80 @@ section Definitions
 variable {F : Type*} [Field F] [DecidableEq F]
 variable {k n m : ℕ}
 
-/-- Subspace distance: minimum weight of nonzero vectors in V -/
+/-- Minimum Hamming distance of a linear subspace `V`, matching `Code.minDist` /
+`Cslib.Code.minDist` (returns `⊤` for the zero subspace). -/
 @[expose]
-def subspaceDistance (V : Submodule F (Vec F k)) : WithTop ℕ :=
-  sInf { w : WithTop ℕ | ∃ x : Vec F k, x ∈ V ∧ x ≠ 0 ∧ w = ∥x∥₀ }
+def subspaceDistance (V : Submodule F (Vec F k)) : ℕ∞ :=
+  ⨅ x ∈ (V : Set (Vec F k)), ⨅ y ∈ (V : Set (Vec F k)), ⨅ _ : x ≠ y, (hammingDist x y : ℕ∞)
 
 scoped notation "∥" V "∥ₛ₀" => subspaceDistance V
 
-/-- Number of nonzero rows in a matrix -/
+lemma le_subspaceDistance_iff (V : Submodule F (Vec F k)) {d : ℕ∞} :
+    d ≤ subspaceDistance V ↔ ∀ x ∈ V, x ≠ 0 → d ≤ (hammingNorm x : ℕ∞) := by
+  simp only [subspaceDistance, le_iInf_iff, SetLike.mem_coe]
+  refine ⟨fun h x hx hx0 => by simpa [hammingDist_zero_right] using h x hx 0 V.zero_mem hx0,
+    fun h x hx y hy hxy => ?_⟩
+  rw [hammingDist_eq_hammingNorm_sub]
+  exact h (x - y) (V.sub_mem hx hy) (sub_ne_zero.mpr hxy)
+
+lemma subspaceDistance_le_hammingNorm (V : Submodule F (Vec F k)) {x : Vec F k}
+    (hx : x ∈ V) (hx0 : x ≠ 0) :
+    subspaceDistance V ≤ (hammingNorm x : ℕ∞) :=
+  (le_subspaceDistance_iff V).mp le_rfl x hx hx0
+
+/-- Number of nonzero rows in a matrix, expressed as Mathlib's `hammingNorm` on rows. -/
 @[expose]
 def nonZeroRows (X : Mat F k n) : ℕ :=
-  Fintype.card { i : Fin k | X.row i ≠ 0 }
+  hammingNorm (fun i : Fin k => X i)
 
 /-- Column of a matrix -/
 @[expose]
 def col (A : Mat F k n) (j : Fin n) : Vec F k :=
   fun i => A i j
 
-/-- q-Close to subspace -/
+lemma nonZeroRows_sub_eq_hammingDist (X Y : Mat F k n) :
+    nonZeroRows (X - Y) = hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) := by
+  simp only [nonZeroRows, hammingNorm, hammingDist]
+  congr 1
+  ext i
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, ne_eq]
+  change (X i - Y i ≠ 0) ↔ X i ≠ Y i
+  exact sub_ne_zero
+
+/-- `q`-close to subspace: there exists `Y` with all columns in `V` differing from `X` in at most
+`q` rows. -/
 @[expose]
 def qCloseToSubspace (X : Mat F k n) (V : Submodule F (Vec F k)) (q : ℕ) : Prop :=
   ∃ Y : Mat F k n,
     (∀ j : Fin n, col Y j ∈ V) ∧
-    (nonZeroRows (X - Y) ≤ q)
+    hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) ≤ q
 
-/-- Code distance at least d: every nonzero codeword has weight ≥ d -/
+/-- Generator matrix `G` encodes injectively into a linear code of minimum distance at least `d`. -/
 @[expose]
 def codeHasDistanceAtLeast (G : Mat F m n) (d : ℕ) : Prop :=
-  ∀ x : Vec F n, x ≠ 0 → ∥Matrix.mulVec G x∥₀ ≥ d
+  Function.Injective G.mulVec ∧
+    ((d : ℕ∞) ≤ subspaceDistance (LinearMap.range G.mulVecLin))
+
+lemma codeHasDistanceAtLeast.le_hammingNorm {G : Mat F m n} {d : ℕ}
+    (hG : codeHasDistanceAtLeast G d) (x : Vec F n) (hx : x ≠ 0) :
+    d ≤ hammingNorm (Matrix.mulVec G x) := by
+  have hne : Matrix.mulVec G x ≠ 0 := by
+    intro hz
+    exact hx (hG.1 (hz.trans (Matrix.mulVec_zero G).symm))
+  have hmem : Matrix.mulVec G x ∈ LinearMap.range G.mulVecLin := ⟨x, rfl⟩
+  exact Nat.cast_le.mp ((le_subspaceDistance_iff _).mp hG.2 _ hmem hne)
+
+lemma codeHasDistanceAtLeast_of_injective {G : Mat F m n} {d : ℕ}
+    (hinj : Function.Injective G.mulVec)
+    (hdist : ∀ x : Vec F n, x ≠ 0 → d ≤ hammingNorm (Matrix.mulVec G x)) :
+    codeHasDistanceAtLeast G d := by
+  refine ⟨hinj, (le_subspaceDistance_iff _).mpr ?_⟩
+  rintro _ ⟨x, rfl⟩ hne
+  have hx : x ≠ 0 := by
+    intro hx0
+    apply hne
+    simpa [hx0] using Matrix.mulVec_zero G
+  exact Nat.cast_le.mpr (hdist x hx)
 
 end Definitions
 
@@ -77,18 +124,9 @@ PROVED by Aristotle (project: b87e6e08-15f3-4bbd-8abc-dc41a7e8a5d7).
 Co-authored-by: Aristotle (Harmonic) <aristotle-harmonic@harmonic.fun> -/
 lemma nonZeroRows_sub_le_add (A B : Mat F k n) :
     nonZeroRows (A - B) ≤ nonZeroRows A + nonZeroRows B := by
-  classical
-  simp only [nonZeroRows, Fintype.card_subtype]
-  refine (Finset.card_le_card ?_).trans (Finset.card_union_le _ _)
-  intro i hi
-  simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_univ,
-    Set.mem_ofPred_eq, true_and] at hi ⊢
-  by_contra h
-  push Not at h
-  apply hi
-  ext j
-  change A i j - B i j = 0
-  rw [show A i j = 0 from congrFun h.1 j, show B i j = 0 from congrFun h.2 j, sub_self]
+  rw [nonZeroRows_sub_eq_hammingDist]
+  simpa only [nonZeroRows, hammingDist_zero_right] using
+    hammingDist_triangle_right (fun i : Fin k => A i) (fun i : Fin k => B i) 0
 
 end NonZeroRowsBounds
 
@@ -106,14 +144,7 @@ Co-authored-by: Aristotle (Harmonic) <aristotle-harmonic@harmonic.fun> -/
 lemma col_weight_le_nonZeroRows (M : Mat F k n) (j : Fin n) :
     weightVec (col M j) ≤ nonZeroRows M := by
   unfold weightVec nonZeroRows col
-  simp only [Fintype.card_subtype]
-  apply Finset.card_le_card
-  intro i hi
-  rw [Finset.mem_filter] at hi ⊢
-  constructor
-  · exact Finset.mem_univ i
-  · intro h_row_zero
-    exact hi.2 (congr_fun h_row_zero j)
+  exact hammingNorm_comp_le_hammingNorm (fun _ (r : Fin n → F) => r j) (fun _ => rfl)
 
 /-- If all columns of M are in V and have weight < subspace distance, then M = 0.
 
@@ -129,8 +160,8 @@ lemma matrix_zero_from_subspace_distance
   have h_all_zero_cols : ∀ j, col M j = 0 := by
     intro j
     by_contra h_nonzero_col
-    have h_weight_ge_subspaceDistance : weightVec (col M j) ≥ subspaceDistance V := by
-      refine' csInf_le _ _ <;> aesop
+    have h_weight_ge_subspaceDistance : subspaceDistance V ≤ weightVec (col M j) :=
+      subspaceDistance_le_hammingNorm V (h_cols_in_V j) h_nonzero_col
     exact not_lt_of_ge h_weight_ge_subspaceDistance (h_weight_bound j)
   exact funext fun i => funext fun j => congr_fun (h_all_zero_cols j) i
 
@@ -174,47 +205,34 @@ lemma unique_decoding_radius
         X = Y + Ξ ∧
         (∀ j : Fin n, col Y j ∈ V) ∧
         nonZeroRows Ξ ≤ q) := by
-  rcases h_close with ⟨Y, hY⟩
-  refine' ⟨Y, ⟨X - Y, ?_, hY.1, hY.2⟩, ?_⟩
-  · -- Show X = Y + (X - Y)
-    simp
-  · -- Show uniqueness
-    intro Y' hY'
+  rcases h_close with ⟨Y, hY, hdist⟩
+  have hY2 : nonZeroRows (X - Y) ≤ q := by
+    rwa [nonZeroRows_sub_eq_hammingDist]
+  refine' ⟨Y, ⟨X - Y, ?_, hY, hY2⟩, ?_⟩
+  · simp
+  · intro Y' hY'
     rcases hY' with ⟨Ξ', h_eq, hY'_in_V, h_Ξ'_rows⟩
-    -- Proof that nonZeroRows (Y' - Y) ≤ 2 * q
-    -- The set of nonzero rows of (Y' - Y) is contained in the union of
-    -- nonzero rows of (X - Y) and nonzero rows of Ξ'
-    -- Since X = Y' + Ξ', we have Y' - Y = X - Y - Ξ' = (X - Y) - Ξ'
-    -- So if row i of both (X - Y) and Ξ' are zero, row i of (Y' - Y) is zero
     have h_diff : nonZeroRows (Y' - Y) ≤ 2 * q := by
-      -- Y' - Y = (X - Y) - Ξ' since X = Y' + Ξ' implies Y' = X - Ξ'
       have h_Y'_eq : Y' = X - Ξ' := by rw [h_eq]; abel
       have h_diff_eq : Y' - Y = (X - Y) - Ξ' := by rw [h_Y'_eq]; abel
       calc nonZeroRows (Y' - Y)
           = nonZeroRows ((X - Y) - Ξ') := by rw [h_diff_eq]
         _ ≤ nonZeroRows (X - Y) + nonZeroRows Ξ' := nonZeroRows_sub_le_add _ _
-        _ ≤ q + q := Nat.add_le_add hY.2 h_Ξ'_rows
+        _ ≤ q + q := Nat.add_le_add hY2 h_Ξ'_rows
         _ = 2 * q := by ring
-    -- Now use subspace distance to show Y' - Y = 0
-    -- Each column of (Y' - Y) is in V (since Y' and Y have columns in V)
-    -- Each column has weight ≤ nonZeroRows (Y' - Y) ≤ 2*q < d'
-    -- By subspace distance property, each column is zero
     have h_zero : Y' - Y = 0 := by
-      -- Each column of (Y' - Y) is in V (since Y' and Y have columns in V)
       have h_cols_diff_in_V : ∀ j : Fin n, col (Y' - Y) j ∈ V := by
         intro j
         have h1 : col (Y' - Y) j = col Y' j - col Y j := by
           ext i; simp [col, Matrix.sub_apply]
         rw [h1]
-        exact V.sub_mem (hY'_in_V j) (hY.1 j)
-      -- Each column has weight ≤ nonZeroRows (Y' - Y) ≤ 2*q < d'
-      have h_weight_bound : ∀ j : Fin n, (weightVec (col (Y' - Y) j) : WithTop ℕ) < subspaceDistance V := by
+        exact V.sub_mem (hY'_in_V j) (hY j)
+      have h_weight_bound : ∀ j : Fin n, (weightVec (col (Y' - Y) j) : ℕ∞) < subspaceDistance V := by
         intro j
         have h_col_weight := col_weight_le_nonZeroRows (Y' - Y) j
-        calc (weightVec (col (Y' - Y) j) : WithTop ℕ)
-            ≤ (nonZeroRows (Y' - Y) : WithTop ℕ) := by exact_mod_cast h_col_weight
-          _ ≤ (2 * q : ℕ) := by exact_mod_cast h_diff
-          _ < subspaceDistance V := h_dist
+        have h_le : (weightVec (col (Y' - Y) j) : ℕ∞) ≤ (2 * q : ℕ) := by
+          exact_mod_cast h_col_weight.trans h_diff
+        exact h_le.trans_lt h_dist
       exact matrix_zero_from_subspace_distance V (Y' - Y) h_cols_diff_in_V h_weight_bound
     exact sub_eq_zero.mp h_zero
 
@@ -255,7 +273,6 @@ lemma subspace_distance_contradiction
     (hY : Y₁ ≠ 0 ∨ Y₂ ≠ 0)
     (h_zero : ∀ r ∈ R, G r 0 * Y₁ + G r 1 * Y₂ = 0) :
     False := by
-  -- Construct the nonzero vector x = (Y₁, Y₂)
   let x : Vec F 2 := fun i => if i = 0 then Y₁ else Y₂
   have hx_ne_zero : x ≠ 0 := by
     intro h_zero_x
@@ -265,15 +282,11 @@ lemma subspace_distance_contradiction
     rcases hY with hY₁ | hY₂
     · contradiction
     · contradiction
-  -- Show that (G * x) has at least |R| zeros
   have h_zeros : ∀ r ∈ R, (Matrix.mulVec G x) r = 0 := by
     intro r hr
     simp [Matrix.mulVec, dotProduct, x]
     exact h_zero r hr
-  -- This means weight of G*x is at most m - |R| < d
-  have h_weight : ∥Matrix.mulVec G x∥₀ ≤ m - R.card := by
-    simp only [weightVec]
-    -- The support is contained in the complement of R
+  have h_weight : hammingNorm (Matrix.mulVec G x) ≤ m - R.card := by
     have h_support_le : (Finset.univ.filter (fun i => (Matrix.mulVec G x) i ≠ 0)).card ≤ Rᶜ.card := by
       apply Finset.card_le_card
       intro i hi
@@ -281,32 +294,20 @@ lemma subspace_distance_contradiction
       simp only [Finset.mem_compl]
       intro hR
       exact hi (h_zeros i hR)
-    have h_card_eq : Fintype.card {i : Fin m | (Matrix.mulVec G x) i ≠ 0} =
-        (Finset.univ.filter (fun i => (Matrix.mulVec G x) i ≠ 0)).card := by
-      simp [Fintype.card_subtype]
-    rw [h_card_eq]
-    calc (Finset.univ.filter (fun i => (Matrix.mulVec G x) i ≠ 0)).card
+    calc hammingNorm (Matrix.mulVec G x)
         ≤ Rᶜ.card := h_support_le
       _ = Fintype.card (Fin m) - R.card := Finset.card_compl R
       _ = m - R.card := by simp
-  -- But this contradicts the distance property
-  have h_dist' := h_dist x hx_ne_zero
-  -- hR : R.card > m - d, which implies m - R.card < d (with proper bounds)
+  have h_dist' := h_dist.le_hammingNorm x hx_ne_zero
   have h_R_le_m : R.card ≤ m := by
     calc R.card ≤ Fintype.card (Fin m) := Finset.card_le_univ R
       _ = m := Fintype.card_fin m
-  -- We need: R.card > m - d → m - R.card < d
-  -- This follows from: R.card + (m - R.card) = m and R.card > m - d
   have h_lt : m - R.card < d := by
-    -- If d ≤ m: R.card > m - d, so R.card + d > m, so d > m - R.card
-    -- If d > m: m - d = 0, so R.card > 0. And m - R.card ≤ m < d
     by_cases hd : d ≤ m
-    · -- d ≤ m case: use direct arithmetic
-      have h1 : R.card + (m - R.card) = m := Nat.add_sub_cancel' h_R_le_m
+    · have h1 : R.card + (m - R.card) = m := Nat.add_sub_cancel' h_R_le_m
       have h2 : R.card > m - d := hR
       omega
-    · -- d > m case: m - R.card ≤ m < d
-      push Not at hd
+    · push Not at hd
       calc m - R.card ≤ m := Nat.sub_le m R.card
         _ < d := hd
   omega

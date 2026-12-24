@@ -58,8 +58,7 @@ lemma zero_check {d : ℕ} (G : LinearCode F)
   · -- Since the distance is at least d, the number of non-zero coordinates in Gx is at least d.
     have h_nonzero_coords : ∑ i : Fin G.m, (if (G ⇀ₑ x) i = 0 then 0 else 1) ≥ d := by
       have h_nonzero_coords : ∑ i : Fin G.m, (if (G ⇀ₑ x) i = 0 then 0 else 1) = ∥G ⇀ₑ x∥₀ := by
-        unfold weightVec;
-        simp +decide [ Finset.sum_ite, Fintype.card_subtype ];
+        simp +decide [ weightVec, hammingNorm, Finset.sum_ite ];
       exact h_nonzero_coords.symm ▸ Nat.cast_le.mp ( h_dist.trans ( SuccinctProofs.distance_le_weight_encode_nonzero G x hx ) );
     simp_all +decide [ Finset.sum_ite ];
     simp_all +decide [ Finset.filter_not, Finset.card_sdiff ];

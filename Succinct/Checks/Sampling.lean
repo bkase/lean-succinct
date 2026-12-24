@@ -35,7 +35,7 @@ theorem multi_sample_sparsity_check (x : Vec F n) (q t : ℕ) :
   · simp [Succinct.Prob.ProbImpEv, hx]
   · have hqn : q ≤ n := by
       have hw : weightVec x ≤ n := by
-        exact (Fintype.card_subtype_le _).trans_eq (Fintype.card_fin n)
+        exact (hammingNorm_le_card_fintype (x := x)).trans_eq (Fintype.card_fin n)
       omega
     have hs := sparsity_check (x := x) hqn
     simp only [Succinct.Prob.ProbImpEv, hx, Set.ofPred_false, Set.compl_empty,

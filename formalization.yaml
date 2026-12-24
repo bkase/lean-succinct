@@ -47,7 +47,7 @@ status:
   scope: >-
     The selected results cover arbitrary linear challenge codes, the
     two-column regime 4q < d', and the general-column regime
-    `nonZeroRows(X - Y) + q < d'`. Recursive soundness allows each prover
+    `hammingDist X Y + q < d'` (row-wise Hamming distance). Recursive soundness allows each prover
     response to depend on all earlier verifier challenges. The verifier
     checks independent coordinate samples with replacement and terminates
     with direct subspace membership. The concrete RS instance derives its
@@ -119,7 +119,7 @@ fidelity:
     current response is fixed before the current challenges. Basis alignment
     is the sufficient soundness hypothesis. Completeness uses the proved
     Reed-Solomon decomposition. Near-code proximity uses the strict
-    inequality `nonZeroRows(X - Y) + q < d'`, including the zero subspace.
+    inequality `hammingDist X Y + q < d'`, including the zero subspace.
     The geometric bound follows the paper's prose with zero-based rounds
     i = 0,...,k-1. Current-vector lengths are N/2^i, folded tolerances round
     down from Q/3^i, and sample counts are at least eta(3/2)^i. With exact
@@ -165,7 +165,7 @@ alignment:
       status: "proved"
       note: >-
         The same error bound holds for any column count under the strict
-        condition `nonZeroRows(X - Y) + q < d'`, with columns of Y in the
+        condition `hammingDist X Y + q < d'`, with columns of Y in the
         subspace. The proof identifies every passing projection's nearby
         subspace vector with the corresponding projection of Y.
     - source: "Section 4.1.2 and Appendix D, basis-aligned distance reduction"

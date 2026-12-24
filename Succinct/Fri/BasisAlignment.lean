@@ -25,13 +25,11 @@ def BasisAligned (T₀ T₁ : Mat F n k)
   ∀ X : Mat F k 2, qCloseToSubspace X V' q → vectorClose (reconstruct T₀ T₁ X) V q'
 
 lemma vectorClose_triangle (V : Submodule F (Vec F n)) (y z : Vec F n)
-    (q q' : ℕ) (hz : vectorClose z V q) (hy : weightVec (y - z) ≤ q') :
+    (q q' : ℕ) (hz : vectorClose z V q) (hy : hammingDist y z ≤ q') :
     vectorClose y V (q + q') := by
   obtain ⟨v, hv, hdist⟩ := hz
   refine ⟨v, hv, ?_⟩
-  have heq : y - v = (y - z) + (z - v) := by abel
-  rw [heq]
-  have := weightVec_triangle (y - z) (z - v)
+  have htri := hammingDist_triangle y z v
   omega
 
 /-- The repeated identity block `[I; I]`. -/
@@ -47,11 +45,11 @@ def halvingT₁ (a : Vec F k) : Mat F (k + k) k :=
     (fun r => if r = j then -a r else 0) i
 
 lemma weightVec_eq_sum (x : Vec F n) :
-    weightVec x = ∑ i, if x i ≠ 0 then 1 else 0 := by
-  simp [weightVec, Fintype.card_subtype, Finset.sum_ite]
+    hammingNorm x = ∑ i, if x i ≠ 0 then 1 else 0 := by
+  simp [hammingNorm, Finset.card_filter]
 
 lemma weightVec_append (x y : Vec F k) :
-    weightVec (Fin.append x y) = weightVec x + weightVec y := by
+    hammingNorm (Fin.append x y) = hammingNorm x + hammingNorm y := by
   simp only [weightVec_eq_sum, Fin.sum_univ_add, Fin.append_left, Fin.append_right]
 
 lemma reconstruct_halving (a : Vec F k) (X : Mat F k 2) :
@@ -73,10 +71,12 @@ theorem halving_basis_aligned (a : Vec F k)
     BasisAligned (halvingT₀ k) (halvingT₁ a) V V' q (2 * q) := by
   intro X hX
   obtain ⟨Y, hY, hrows⟩ := hX
+  rw [← nonZeroRows_sub_eq_hammingDist] at hrows
   refine ⟨reconstruct (halvingT₀ k) (halvingT₁ a) Y, ?_, ?_⟩
   · rw [reconstruct_halving]
     exact hmem (col Y 0) (hY 0) (col Y 1) (hY 1)
-  · have heq : reconstruct (halvingT₀ k) (halvingT₁ a) X -
+  · rw [hammingDist_eq_hammingNorm_sub]
+    have heq : reconstruct (halvingT₀ k) (halvingT₁ a) X -
         reconstruct (halvingT₀ k) (halvingT₁ a) Y =
         reconstruct (halvingT₀ k) (halvingT₁ a) (X - Y) := by
       simp only [reconstruct, col, Matrix.sub_mulVec]
@@ -85,8 +85,8 @@ theorem halving_basis_aligned (a : Vec F k)
       ring
     rw [heq, reconstruct_halving, weightVec_append]
     have hhalf (f : Fin k → F → F → F) (hf : ∀ i, f i 0 0 = 0) :
-        weightVec (fun i => f i ((X - Y) i 0) ((X - Y) i 1)) ≤ nonZeroRows (X - Y) := by
-      simp only [weightVec, nonZeroRows, Fintype.card_subtype]
+        hammingNorm (fun i => f i ((X - Y) i 0) ((X - Y) i 1)) ≤ nonZeroRows (X - Y) := by
+      simp only [nonZeroRows, hammingNorm]
       apply Finset.card_le_card
       intro i hi
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi ⊢

@@ -36,9 +36,9 @@ theorem basis_aligned_distance_reduction (G : Mat F m 2) (d : ℕ)
   have ht := multi_sample_sparsity_check (y - reconstruct T₀ T₁ X) q'' t
   have ht' : Succinct.Prob.ProbImpEv (uniformOn (Set.univ : Set (Fin t → Fin n)))
       {ω | ∀ j, y (ω j) = reconstruct T₀ T₁ X (ω j)}
-      {_ω | weightVec (y - reconstruct T₀ T₁ X) ≤ q''}
+      {_ω | hammingDist y (reconstruct T₀ T₁ X) ≤ q''}
       ((1 - ((q'' + 1 : ℕ) : ℝ≥0∞) / n) ^ t) := by
-    simpa only [Pi.sub_apply, sub_eq_zero] using ht
+    simpa only [Pi.sub_apply, sub_eq_zero, hammingDist_eq_hammingNorm_sub] using ht
   exact Succinct.Prob.product_checks hs ht' (fun _ _ hX hy =>
     vectorClose_triangle V y (reconstruct T₀ T₁ X) q' q'' (halign X hX) hy)
 

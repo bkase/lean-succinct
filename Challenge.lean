@@ -1,6 +1,8 @@
 module
 
 public import Mathlib.Tactic
+public import Mathlib.InformationTheory.Hamming
+public import Mathlib.Data.ENat.Lattice
 public import Mathlib.Probability.UniformOn
 public import Mathlib.MeasureTheory.Measure.Prod
 public import Mathlib.Analysis.SpecialFunctions.Exp
@@ -24,20 +26,12 @@ abbrev Vec (F : Type*) (n : ℕ) := Fin n → F
 abbrev Mat (F : Type*) (m n : ℕ) := Matrix (Fin m) (Fin n) F
 
 @[expose]
-def weightVec (x : Vec F k) : ℕ := Fintype.card {i : Fin k | x i ≠ 0}
-
-@[expose]
 def ProbImpEv {Ω : Type*} [MeasurableSpace Ω]
     (μ : Measure Ω) (A B : Set Ω) (p : ℝ≥0∞) : Prop := μ (A ∩ Bᶜ) ≤ p
 
 @[expose]
-def subspaceDistance (V : Submodule F (Vec F k)) : WithTop ℕ :=
-  sInf { w : WithTop ℕ | ∃ x : Vec F k, x ∈ V ∧ x ≠ 0 ∧ w = weightVec x }
-
-
-@[expose]
-def nonZeroRows (X : Mat F k n) : ℕ :=
-  Fintype.card { i : Fin k | X.row i ≠ 0 }
+def subspaceDistance (V : Submodule F (Vec F k)) : ℕ∞ :=
+  ⨅ x ∈ (V : Set (Vec F k)), ⨅ y ∈ (V : Set (Vec F k)), ⨅ _ : x ≠ y, (hammingDist x y : ℕ∞)
 
 @[expose]
 def col (A : Mat F k n) (j : Fin n) : Vec F k :=
@@ -47,11 +41,12 @@ def col (A : Mat F k n) (j : Fin n) : Vec F k :=
 def qCloseToSubspace (X : Mat F k n) (V : Submodule F (Vec F k)) (q : ℕ) : Prop :=
   ∃ Y : Mat F k n,
     (∀ j : Fin n, col Y j ∈ V) ∧
-    (nonZeroRows (X - Y) ≤ q)
+    hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) ≤ q
 
 @[expose]
 def codeHasDistanceAtLeast (G : Mat F m n) (d : ℕ) : Prop :=
-  ∀ x : Vec F n, x ≠ 0 → weightVec (Matrix.mulVec G x) ≥ d
+  Function.Injective G.mulVec ∧
+    ((d : ℕ∞) ≤ subspaceDistance (LinearMap.range G.mulVecLin))
 
 @[expose]
 def columnCombination (X : Mat F k n) (G : Mat F m n) (r : Fin m) : Vec F k :=
@@ -59,7 +54,7 @@ def columnCombination (X : Mat F k n) (G : Mat F m n) (r : Fin m) : Vec F k :=
 
 @[expose]
 def vectorClose (x : Vec F k) (V : Submodule F (Vec F k)) (q : ℕ) : Prop :=
-  ∃ y ∈ V, weightVec (x - y) ≤ q
+  ∃ y ∈ V, hammingDist x y ≤ q
 
 @[expose]
 def reconstruct (T₀ T₁ : Mat F n k) (X : Mat F k 2) : Vec F n :=
@@ -96,7 +91,7 @@ def Valid : {n : ℕ} → {V : Submodule F (Vec F n)} → {q : ℕ} →
     FriSystem F n V q → Prop
   | _, _, _, .terminal .. => True
   | n, V, _, .step _ V' q₀ q _ T₀ T₁ next =>
-      0 < n ∧ ((4 * q : ℕ) : WithTop ℕ) < subspaceDistance V' ∧
+      0 < n ∧ ((4 * q : ℕ) : ℕ∞) < subspaceDistance V' ∧
       BasisAligned T₀ T₁ V V' q (2 * q) ∧ 3 * q ≤ q₀ ∧ Valid next
 
 @[expose]
@@ -176,23 +171,12 @@ def Splits : {n : ℕ} → {V : Submodule F (Vec F n)} → {q : ℕ} →
 end FriSystem
 
 @[expose]
-def reedSolomonEval (points : Fin k → F) (coeffs : Fin s → F) : Vec F k :=
-  fun i => ∑ j : Fin s, coeffs j * points i ^ j.val
-
-@[expose]
 def friFieldGenerator (F : Type*) [Field F] [DecidableEq F] [Fintype F] :
     Mat F (Fintype.card F) 2 := fun r => ![1, (Fintype.equivFin F).symm r]
 
 @[expose]
-def rsSpace (a : Vec F k) (s : ℕ) : Submodule F (Vec F k) where
-  carrier := {v | ∃ c : Fin s → F, v = reedSolomonEval a c}
-  zero_mem' := ⟨0, by ext; simp [reedSolomonEval]⟩
-  add_mem' := by
-    rintro v w ⟨c, rfl⟩ ⟨d, rfl⟩
-    exact ⟨c + d, by ext; simp [reedSolomonEval, add_mul, Finset.sum_add_distrib]⟩
-  smul_mem' := by
-    rintro r v ⟨c, rfl⟩
-    exact ⟨r • c, by ext; simp [reedSolomonEval, Finset.mul_sum, mul_assoc]⟩
+def rsSpace (a : Vec F k) (s : ℕ) : Submodule F (Vec F k) :=
+  Submodule.span F (Set.range fun (j : Fin s) (i : Fin k) => a i ^ j.val)
 
 inductive RSFriSystem (F : Type*) [Field F] [DecidableEq F] :
     {k s : ℕ} → Vec F k → ℕ → Type _ where
@@ -225,7 +209,7 @@ end RSFriSystem
 theorem subspace_distance_check_two_col (G : Mat F m 2) (d : ℕ)
     (hG : codeHasDistanceAtLeast G d) (hm : 0 < m) (hd : d ≤ m)
     (V : Submodule F (Vec F k)) (X : Mat F k 2) (q : ℕ)
-    (hq : ((4 * q : ℕ) : WithTop ℕ) < subspaceDistance V) :
+    (hq : ((4 * q : ℕ) : ℕ∞) < subspaceDistance V) :
     ProbImpEv (uniformOn (Set.univ : Set (Fin m)))
       {r | vectorClose (columnCombination X G r) V q}
       {_r | qCloseToSubspace X V q}
@@ -237,7 +221,8 @@ theorem subspace_distance_check_near_code (G : Mat F m n) (d : ℕ)
     (hG : codeHasDistanceAtLeast G d) (hm : 0 < m) (hd : d ≤ m)
     (V : Submodule F (Vec F k)) (X : Mat F k n) (q : ℕ)
     (hnear : ∃ Y : Mat F k n, (∀ j, col Y j ∈ V) ∧
-      ((nonZeroRows (X - Y) + q : ℕ) : WithTop ℕ) < subspaceDistance V) :
+      ((hammingDist (fun i : Fin k => X i) (fun i : Fin k => Y i) + q : ℕ) : ℕ∞) <
+        subspaceDistance V) :
     ProbImpEv (uniformOn (Set.univ : Set (Fin m)))
       {r | vectorClose (columnCombination X G r) V q}
       {_r | qCloseToSubspace X V q}
@@ -248,7 +233,7 @@ theorem subspace_distance_check_near_code (G : Mat F m n) (d : ℕ)
 theorem basis_aligned_distance_reduction (G : Mat F m 2) (d : ℕ)
     (hG : codeHasDistanceAtLeast G d) (hm : 0 < m) (hd : d ≤ m) (hn : 0 < n)
     (T₀ T₁ : Mat F n k) (V : Submodule F (Vec F n)) (V' : Submodule F (Vec F k))
-    (q q' q'' t : ℕ) (hq : ((4 * q : ℕ) : WithTop ℕ) < subspaceDistance V')
+    (q q' q'' t : ℕ) (hq : ((4 * q : ℕ) : ℕ∞) < subspaceDistance V')
     (halign : BasisAligned T₀ T₁ V V' q q') (y : Vec F n) (X : Mat F k 2) :
     ProbImpEv
       ((uniformOn (Set.univ : Set (Fin m))).prod

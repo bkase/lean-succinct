@@ -50,9 +50,8 @@ lemma sparsity_check {k : ℕ} {x : Vec F k} {q : ℕ}
     exact lt_of_not_ge fun h' => h ( by simp_all +decide [ Succinct.Prob.ProbImpEv ] );
   -- If $x$ is not sparse, then there are at least $q+1$ nonzero coordinates.
   have h_nonzero_coords : ∃ s : Finset (Fin k), s.card ≥ q + 1 ∧ ∀ i ∈ s, x i ≠ 0 := by
-    have h_nonzero_coords : Finset.card (Finset.filter (fun i => x i ≠ 0) Finset.univ) > q := by
-      convert h_not_sparse using 1;
-      simp +decide [ weightVec ];
+    have h_nonzero_coords : Finset.card (Finset.filter (fun i => x i ≠ 0) Finset.univ) > q :=
+      h_not_sparse
     exact ⟨ _, h_nonzero_coords, fun i hi => Finset.mem_filter.mp hi |>.2 ⟩;
   obtain ⟨ s, hs₁, hs₂ ⟩ := h_nonzero_coords;
   -- The probability that a random coordinate is zero is at most $(k - (q + 1)) / k = 1 - (q + 1) / k$.
@@ -98,12 +97,14 @@ lemma sparsity_check_complement {k : ℕ} {x : Vec F k} {q : ℕ}
     rw [ ← MeasureTheory.measure_union ] <;> norm_num;
     · rw [ show { ω : Fin k | x ω = 0 } ∪ { ω : Fin k | ¬x ω = 0 } = Set.univ from Set.eq_univ_of_forall fun ω => by by_cases h : x ω = 0 <;> simp +decide [ h ] ] ; simp +decide [ ProbabilityTheory.uniformOn ];
       simp +decide [ ProbabilityTheory.cond, MeasureTheory.Measure.dirac_apply ];
-      rw [ ENNReal.inv_mul_cancel ] <;> norm_num ; contrapose! h_heavy ; aesop;
+      rw [ ENNReal.inv_mul_cancel ] <;> norm_num ; intro hk0; subst hk0
+      have : ∥x∥₀ ≤ 0 := by simpa [weightVec] using (hammingNorm_le_card_fintype (x := x))
+      omega
     · exact disjoint_compl_right;
   convert tsub_le_tsub_left this 1 using 1;
   · rw [ ENNReal.sub_sub_cancel ] <;> norm_num;
     rw [ ENNReal.div_le_iff_le_mul ] <;> norm_cast <;> norm_num;
-    exact Nat.succ_le_of_lt ( lt_of_lt_of_le h_heavy ( show ∥x∥₀ ≤ k from le_trans ( Fintype.card_subtype_le _ ) ( by simp +decide ) ) );
+    exact Nat.succ_le_of_lt ( lt_of_lt_of_le h_heavy ( by simpa using hammingNorm_le_card_fintype (x := x) ) );
   · rw [ ← h_compl, ENNReal.add_sub_cancel_left ( by aesop ) ]
 
 /-- **Consequence**: For sparse vectors (small ∥x∥₀), the probability
@@ -117,7 +118,7 @@ lemma sparse_vectors_rarely_detected {k : ℕ} {x : Vec F k} {q : ℕ}
     gcongr;
     convert ENat.natCast_le_natCast.mpr h_sparse using 1;
     rw [ MeasureTheory.Measure.count_apply ];
-    · simp +decide [ Set.encard, weightVec ];
+    · simp +decide [ Set.encard, hammingNorm ];
     · exact trivial
 
 end SparsityCheck
