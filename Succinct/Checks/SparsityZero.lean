@@ -69,7 +69,7 @@ lemma sparsity_zero_improved {d : ℕ} (G : LinearCode F)
     (G ⇀ₑ x) = 0 → x = 0 := by
   intro hx_zero
   contrapose! h_dist
-  refine' lt_of_le_of_lt (csInf_le _ ⟨x, h_dist, rfl⟩) _
+  refine lt_of_le_of_lt (csInf_le ?_ ⟨x, h_dist, rfl⟩) ?_
   · exact ⟨0, fun w hw => hw.choose_spec.2.symm ▸ Nat.cast_nonneg _⟩
   · aesop
 

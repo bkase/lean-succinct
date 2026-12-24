@@ -26,7 +26,7 @@ lemma sampling_error_le_exp (n q t : ℕ) (hn : 0 < n) :
     have hlin := Real.add_one_le_exp (-ratio)
     have hp := pow_le_pow_left₀ (by linarith : 0 ≤ 1 - ratio)
       (show 1 - ratio ≤ Real.exp (-ratio) by linarith) t
-    rw [← Real.exp_nat_mul] at hp
+    rw [← Real.exp_natCast_mul] at hp
     convert hp using 1 <;> dsimp [ratio] <;> congr 1 <;> ring
   · have hzero : 1 - ((q + 1 : ℕ) : ℝ≥0∞) / n = 0 := by
       apply tsub_eq_zero_of_le

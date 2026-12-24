@@ -63,8 +63,8 @@ lemma matrix_zero_check {d m n k : ℕ} (G : LinearCode F)
   unfold Succinct.Prob.ProbImpEv at *
   by_cases h : ∃ ω : Fin G.m, ¬X = 0 ∧ ∀ j : Fin k, ∑ i : Fin G.n, G.G ω i * X j ⟨i, by linarith [Fin.is_lt i]⟩ = 0 <;> simp_all +decide [funext_iff]
   · obtain ⟨⟨j, i, hij⟩, ω, hω⟩ := h
-    refine' le_trans _ (h_zero_check_rows j)
-    refine' MeasureTheory.measure_mono _
+    refine le_trans ?_ (h_zero_check_rows j)
+    refine MeasureTheory.measure_mono ?_
     exact fun x hx => ⟨hx.1 j, fun hx' => hx.2 <| by aesop⟩
   · rw [Set.inter_comm]
     rw [show { ω : Fin G.m | ∀ x : Fin k, ∀ x_1 : Fin n, X x x_1 = 0 }ᶜ ∩ { ω : Fin G.m | ∀ j : Fin k, ∑ i : Fin G.n, G.G ω i * X j ⟨(i : ℕ), by linarith [Fin.is_lt i]⟩ = 0 } = ∅ from _] <;> norm_num

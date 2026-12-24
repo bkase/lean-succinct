@@ -99,7 +99,7 @@ automation:
         Aristotle produced the original library proofs recorded in their
         source headers. Codex added the generalized subspace checks and
         adaptive recursive protocol proofs, then curated the five selected
-        statements. All proofs compile against Lean and Mathlib v4.36.0.
+        statements. All proofs compile against Lean and Mathlib v4.38.0-rc2.
         Kernel checks enforce the permitted axiom list.
       cost:
         wall_time: "not tracked"

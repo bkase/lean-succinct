@@ -259,7 +259,7 @@ theorem fri_folding_preserves_proximity
             ring }
     ∃ w_next ∈ V_next, ∥friFold v α eval_points hk - w_next∥₀ ≤ q := by
   obtain ⟨ w, hw_mem, hw_dist ⟩ := h_close
-  refine' ⟨ _, ⟨ w, hw_mem, rfl ⟩, hw_dist.trans' _ ⟩
+  refine ⟨ _, ⟨ w, hw_mem, rfl ⟩, hw_dist.trans' ?_ ⟩
   unfold SuccinctProofs.weightVec
   have h1 : (↑{i : Fin (k / 2) |
         (friFold v α eval_points hk - friFold w α eval_points hk) i ≠ 0} : Set (Fin (k / 2))).toFinset
@@ -336,12 +336,12 @@ theorem fri_distance_accumulation
             ring }
     qCloseToSubspaceVec (friFold v α eval_points hk) V_next (q + 1) := by
   obtain ⟨ v', hv', hv ⟩ := h_close
-  refine' ⟨ _, ⟨ v', hv', rfl ⟩, _ ⟩
+  refine ⟨ _, ⟨ v', hv', rfl ⟩, ?_ ⟩
   unfold SuccinctProofs.weightVec at hv ⊢
   simp only [hammingNorm] at hv ⊢
-  refine' le_trans _ ( Nat.le_succ_of_le hv )
-  refine' le_trans ( Finset.card_le_card _ ) _
-  exact Finset.image ( fun i : Fin k => ⟨ i.val / 2, Nat.div_lt_of_lt_mul <| by omega ⟩ ) ( Finset.filter ( fun i : Fin k => ( v - v' ) i ≠ 0 ) Finset.univ )
+  refine le_trans ?_ ( Nat.le_succ_of_le hv )
+  refine le_trans ( Finset.card_le_card ( t :=
+    Finset.image ( fun i : Fin k => ⟨ i.val / 2, Nat.div_lt_of_lt_mul <| by omega ⟩ ) ( Finset.filter ( fun i : Fin k => ( v - v' ) i ≠ 0 ) Finset.univ ) ) ?_ ) ?_
   · intro i hi
     simp_all +decide [ Fin.ext_iff, SuccinctProofs.friFold ]
     grind
@@ -385,11 +385,12 @@ lemma distVecToSubspace_eq_zero_iff
     distVecToSubspace x V = 0 ↔ x ∈ V := by
   constructor <;> intro h;
   · contrapose! h;
-    refine' ne_of_gt ( lt_of_lt_of_le _ ( le_csInf _ _ ) );
-    exact zero_lt_one;
+    refine ne_of_gt ( lt_of_lt_of_le (b := (1 : WithTop ℕ)) ?_
+      ( le_csInf (a := (1 : WithTop ℕ)) ?_ ?_ ) );
+    · exact zero_lt_one;
     · exact ⟨ _, ⟨ 0, V.zero_mem, rfl ⟩ ⟩;
     · rintro _ ⟨ v, hv, rfl ⟩;
-      refine' mod_cast Nat.pos_of_ne_zero _;
+      refine mod_cast Nat.pos_of_ne_zero ?_;
       by_contra hcon
       have hz : x - v = 0 := (SuccinctProofs.weightVec_eq_zero_iff (x - v)).mp hcon
       have hxeq : x = v := sub_eq_zero.mp hz
@@ -552,8 +553,8 @@ lemma multi_round_inductive_step
     qCloseToSubspaceVec (friFold v α eval_points hk) V_next (q + 1) := by
   norm_num +zetaDelta at *;
   obtain ⟨ w, hw₁, hw₂ ⟩ := h_close;
-  refine' ⟨ _, ⟨ w, hw₁, rfl ⟩, _ ⟩;
-  refine' le_trans _ ( Nat.add_le_add_right hw₂ 1 );
+  refine ⟨ _, ⟨ w, hw₁, rfl ⟩, ?_ ⟩;
+  refine le_trans ?_ ( Nat.add_le_add_right hw₂ 1 );
   unfold SuccinctProofs.weightVec;
   have h1 : (↑{i : Fin (k / 2) |
         (friFold v α eval_points hk - friFold w α eval_points hk) i ≠ 0} : Set (Fin (k / 2))).toFinset
@@ -1278,7 +1279,7 @@ theorem fri_multi_round_soundness
               exact_mod_cast h_bad_card
             have h_pow :
                 (Fintype.card { α : F // α ∈ Bad } : ℝ≥0∞) ^ l ≤ (↑(k / 2) : ℝ≥0∞) ^ l := by
-              exact pow_le_pow_left' h_bad_card_en l
+              exact pow_le_pow_left h_bad_card_en l
             exact ENNReal.div_le_div_right h_pow _
 
 end FRIMultiRoundSoundness

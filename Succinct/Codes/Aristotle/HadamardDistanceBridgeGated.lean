@@ -51,7 +51,7 @@ def innerProductGated (x y : Fin n → F) : F := ∑ i, x i * y i
 theorem zero_inner_product_card_gated (x : Fin n → F) (hx : x ≠ 0) (hn : n > 0) :
     Fintype.card {r : Fin n → F | innerProductGated r x = 0} = (Fintype.card F) ^ (n - 1) := by
   have h_subspace : ∃ (W : Submodule F (Fin n → F)), W = {r : Fin n → F | innerProductGated r x = 0} ∧ Module.finrank F W = n - 1 := by
-    refine' ⟨LinearMap.ker (∑ i, x i • LinearMap.proj i : (Fin n → F) →ₗ[F] F), _, _⟩ <;> simp_all +decide [Set.ext_iff, innerProductGated]
+    refine ⟨LinearMap.ker (∑ i, x i • LinearMap.proj i : (Fin n → F) →ₗ[F] F), ?_, ?_⟩ <;> simp_all +decide [Set.ext_iff, innerProductGated]
     · simp +decide [mul_comm]
     · have h_surjective : Function.Surjective (∑ i : Fin n, x i • LinearMap.proj i : (Fin n → F) →ₗ[F] F) := by
         intro y

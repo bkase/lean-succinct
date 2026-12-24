@@ -152,7 +152,7 @@ lemma weight_eq_weight_mat {m n : ℕ} (v : Vec F (m * n)) :
     weightVec v = weightMat (vecToMat (m := m) (n := n) v) := by
   unfold KroneckerGated.weightMat;
   simp +decide only [weightVec, Fintype.card_ofFinset];
-  refine' Finset.card_bij ( fun p hp => ⟨ ⟨ p / n, Nat.div_lt_of_lt_mul <| by linarith [ Fin.is_lt p ] ⟩, ⟨ p % n, Nat.mod_lt _ <| Nat.pos_of_ne_zero <| by aesop_cat ⟩ ⟩ ) _ _ _ <;> simp +decide [ Nat.div_add_mod' ];
+  refine Finset.card_bij ( fun p hp => ⟨ ⟨ p / n, Nat.div_lt_of_lt_mul <| by linarith [ Fin.is_lt p ] ⟩, ⟨ p % n, Nat.mod_lt _ <| Nat.pos_of_ne_zero <| by aesop_cat ⟩ ⟩ ) ?_ ?_ ?_ <;> simp +decide [ Nat.div_add_mod' ];
   · intro a ha; convert ha; simp +decide [ KroneckerGated.vecToMat, Nat.div_add_mod' ] ;
   · exact fun a₁ ha₁ a₂ ha₂ h₁ h₂ => Fin.ext <| by nlinarith [ Nat.mod_add_div a₁ n, Nat.mod_add_div a₂ n ] ;
   · intro a b hb
@@ -195,8 +195,8 @@ lemma kronecker_encode_eq {m n m' n' : ℕ} (G : Mat F m n) (G' : Mat F m' n')
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · refine Finset.sum_eq_zero fun q _ => absurd q.isLt (by omega)
   · rw [ ← Finset.sum_product' ];
-    refine' Finset.sum_bij ( fun q _ => ( ⟨ q.val % n, Nat.mod_lt _ hn ⟩, ⟨ q.val / n,
-      Nat.div_lt_of_lt_mul <| by linarith [ Fin.is_lt q ] ⟩ ) ) _ _ _ _ <;> simp +decide [ Nat.div_add_mod' ]
+    refine Finset.sum_bij ( fun q _ => ( ⟨ q.val % n, Nat.mod_lt _ hn ⟩, ⟨ q.val / n,
+      Nat.div_lt_of_lt_mul <| by linarith [ Fin.is_lt q ] ⟩ ) ) ?_ ?_ ?_ ?_ <;> simp +decide [ Nat.div_add_mod' ]
     all_goals generalize_proofs at *;
     · intro a₁ _ a₂ _ hmod hdiv
       exact Fin.ext <| by nlinarith [ Nat.mod_add_div a₁ n, Nat.mod_add_div a₂ n ]
@@ -230,13 +230,18 @@ lemma cols_nonzero_ge_dist {k : ℕ} (G : LinearCode F) (d : ℕ)
   -- Since $X_i$ is non-zero, the encoding $G(X_i)$ has weight at least $d$.
   have h_weight : weightVec (Matrix.mulVec G.G (X i)) ≥ d := by
     contrapose! h_dist;
-    refine' lt_of_le_of_lt ( csInf_le _ _ ) _;
-    exact ↑ ( KroneckerGated.weightVec ( Matrix.mulVec G.G ( X i ) ) );
+    unfold KroneckerGated.distance;
+    refine lt_of_le_of_lt
+      (b := ↑ ( KroneckerGated.weightVec ( Matrix.mulVec G.G ( X i ) ) ))
+      (csInf_le
+        (s := { w : WithTop ℕ | ∃ x : Vec F G.n, x ≠ 0 ∧
+          w = ↑ (KroneckerGated.weightVec (Matrix.mulVec G.G x)) })
+        (a := ↑ ( KroneckerGated.weightVec ( Matrix.mulVec G.G ( X i ) ) )) ?_ ?_) ?_;
     · exact ⟨ 0, fun w hw => hw.choose_spec.2.symm ▸ Nat.cast_nonneg _ ⟩;
     · exact ⟨ X i, hi, rfl ⟩;
     · exact WithTop.coe_lt_coe.mpr h_dist;
-  refine' le_trans h_weight ( Fintype.card_le_of_injective _ _ );
-  refine' fun x => ⟨ x.val, _ ⟩;
+  refine le_trans h_weight ( Fintype.card_le_of_injective ?_ ?_ );
+  refine fun x => ⟨ x.val, ?_ ⟩;
   all_goals simp +decide [ Function.Injective ];
   exact ⟨ i, by simpa [ Matrix.mulVec, dotProduct, mul_comm, KroneckerGated.matMul, KroneckerGated.matTranspose ] using x.2 ⟩
 
@@ -254,8 +259,8 @@ lemma weight_ge_dist_mul_cols {m n : ℕ} (G' : LinearCode F) (d' : ℕ)
   have h_col_weight : ∀ j : Fin n, (∃ i : Fin G'.n, Z i j ≠ 0) → weightVec (fun i => ∑ k, G'.G i k * Z k j) ≥ d' := by
     intro j hj
     unfold distance at h_dist';
-    refine' Nat.cast_le.mp ( le_trans h_dist' _ );
-    refine' csInf_le _ ⟨ fun i => Z i j, _, rfl ⟩ <;> simp_all +decide [ funext_iff, Matrix.mulVec ];
+    refine Nat.cast_le.mp ( le_trans h_dist' ?_ );
+    refine csInf_le ?_ ⟨ fun i => Z i j, ?_, rfl ⟩ <;> simp_all +decide [ funext_iff, Matrix.mulVec ];
   -- Summing the weights of the columns of $G' * Z$ gives us the total weight.
   have h_sum_weight : weightMat (KroneckerGated.matMul G'.G Z) = ∑ j : Fin n, weightVec (fun i => ∑ k, G'.G i k * Z k j) := by
     -- Matrix weight = sum of column weights (counting by fibers)
@@ -286,7 +291,7 @@ theorem kronecker_product_distance {k m n m' : ℕ}
     (h_dist' : distance G' ≥ d') :
     distance (kroneckerCode G' G) ≥ d' * d := by
   simp_all +decide [ KroneckerGated.distance ];
-  intro b x hx hb
+  intro x hx
   have h_weight : weightVec (encode (kroneckerCode G' G) x) ≥ d' * d := by
     -- Let $X = \text{vecToMat } x$. Since $x \neq 0$, $X \neq 0$.
     set X : Mat F G'.n G.n := vecToMat (m := G'.n) (n := G.n) x
@@ -358,7 +363,7 @@ theorem kronecker_product_distance {k m n m' : ℕ}
             simpa using congrFun (hrow i) j
         refine le_csInf hS ?_
         rintro w ⟨x, hx, rfl⟩
-        exact WithTop.coe_le_coe.mpr (h_dist _ x hx rfl)) X hX_nonzero
+        exact WithTop.coe_le_coe.mpr (h_dist x hx)) X hX_nonzero
     have hX_weight_final : weightVec (encode (kroneckerCode G' G) x) ≥ d' * d := by
       exact hX_weight.symm ▸ hX_weight_ge.trans' ( Nat.mul_le_mul_left _ hX_nonzero_cols )
     exact hX_weight_final

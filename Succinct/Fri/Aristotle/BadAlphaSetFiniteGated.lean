@@ -117,10 +117,14 @@ theorem bad_alpha_set_finite_gated
   by_contra! h_contra;
   -- Since $v \ne w$, there exists at least one index $j$ such that $v_{2j} \ne w_{2j}$ or $v_{2j+1} \ne w_{2j+1}$.
   obtain ⟨j, hj⟩ : ∃ j : Fin (k / 2), v ⟨2 * j.val, by omega⟩ ≠ w ⟨2 * j.val, by omega⟩ ∨ v ⟨2 * j.val + 1, by omega⟩ ≠ w ⟨2 * j.val + 1, by omega⟩ := by
-    contrapose! hvw;
-    ext ⟨ i, hi ⟩ ; induction' i using Nat.strong_induction_on with i ih ; rcases Nat.even_or_odd' i with ⟨ c, rfl | rfl ⟩ <;> simp_all +decide [ Nat.add_mod, Nat.mul_mod ] ;
-    · exact hvw ⟨ c, by linarith [ Nat.mod_add_div k 2 ] ⟩ |>.1;
-    · exact hvw ⟨ c, by linarith [ Nat.mod_add_div k 2 ] ⟩ |>.2;
+    contrapose! hvw
+    ext ⟨ i, hi ⟩
+    induction i using Nat.strong_induction_on with
+    | ind i ih =>
+      rcases Nat.even_or_odd' i with ⟨ c, rfl | rfl ⟩ <;>
+        simp_all +decide [ Nat.add_mod, Nat.mul_mod ]
+      · exact hvw ⟨ c, by linarith [ Nat.mod_add_div k 2 ] ⟩ |>.1
+      · exact hvw ⟨ c, by linarith [ Nat.mod_add_div k 2 ] ⟩ |>.2
   -- Since $v_{2j} \ne w_{2j}$ or $v_{2j+1} \ne w_{2j+1}$, the linear constraint for $j$ is non-trivial.
   have h_nontrivial : ∃ α₁ α₂ : F, α₁ ≠ α₂ ∧ friFoldGated v α₁ ω hk j = friFoldGated w α₁ ω hk j ∧ friFoldGated v α₂ ω hk j = friFoldGated w α₂ ω hk j := by
     have h_card : Fintype.card {α : F | friFoldGated v α ω hk = friFoldGated w α ω hk} > 1 := by

@@ -69,12 +69,12 @@ lemma nullspace_dimension {m k : ℕ} (G : LinearCode F)
     intro i j h
     replace h := congr_fun h ⟨i, Nat.lt_of_lt_of_le i.2 (Nat.sub_le _ _)⟩
     aesop
-  · refine' LinearIndepOn.mono _ _
-    exact {x : Fin m → F | ∃ i : Fin (m - k), x = fun j : Fin m => if i.val = j.val then 1 else 0}
-    · refine' LinearIndepOn.mono _ _
-      exact Set.range (fun i : Fin m => fun j : Fin m => if i = j then 1 else 0)
-      · refine' LinearIndependent.linearIndepOn_id _
-        refine' Fintype.linearIndependent_iff.2 _
+  · refine LinearIndepOn.mono
+      (s := {x : Fin m → F | ∃ i : Fin (m - k), x = fun j : Fin m => if i.val = j.val then 1 else 0}) ?_ ?_
+    · refine LinearIndepOn.mono
+        (s := Set.range (fun i : Fin m => fun j : Fin m => if i = j then 1 else 0)) ?_ ?_
+      · refine LinearIndependent.linearIndepOn_id ?_
+        refine Fintype.linearIndependent_iff.2 ?_
         intro g hg i
         replace hg := congr_fun hg i
         aesop

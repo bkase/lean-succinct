@@ -68,8 +68,8 @@ lemma sparsity_check {k : ℕ} {x : Vec F k} {q : ℕ}
       rw [ ENNReal.ofReal_div_of_pos ( by positivity ) ] ; norm_num [ mul_comm, MeasureTheory.Measure.count_apply ];
       rw [ Set.encard_eq_coe_toFinset_card ] ; simp +decide [ div_eq_inv_mul ];
       rw [ div_eq_mul_inv, mul_comm ];
-  refine' h _;
-  refine' le_trans _ ( h_prob_zero.trans _ );
+  refine h ?_;
+  refine le_trans ?_ ( h_prob_zero.trans ?_ );
   · apply_rules [ MeasureTheory.measure_mono ];
     exact Set.inter_subset_left;
   · rw [ ENNReal.ofReal_sub ] <;> norm_num;

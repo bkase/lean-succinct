@@ -63,18 +63,17 @@ lemma zero_check {d : ℕ} (G : LinearCode F)
     simp_all +decide [ Finset.sum_ite ];
     simp_all +decide [ Finset.filter_not, Finset.card_sdiff ];
     rw [ Nat.le_sub_iff_add_le ] at h_nonzero_coords;
-    · refine' le_trans _ ( ENNReal.div_le_of_le_mul _ );
-      rotate_left;
-      exact ( Finset.card ( Finset.filter ( fun a => ( G ⇀ₑ x ) a = 0 ) Finset.univ ) : ENNReal );
-      exact ↑G.m;
+    · refine le_trans ?_ ( ENNReal.div_le_of_le_mul
+        (a := (Finset.card (Finset.filter (fun a => (G ⇀ₑ x) a = 0) Finset.univ) : ENNReal))
+        (c := (↑G.m : ENNReal)) ?_ );
+      · simp +decide [ div_eq_inv_mul, MeasureTheory.Measure.count_apply ];
+        rw [ ENNReal.div_eq_inv_mul, Set.encard_eq_coe_toFinset_card ] ; aesop;
       · rw [ ENNReal.sub_mul ];
         · rw [ ENNReal.div_mul_cancel ] <;> norm_cast;
           · exact le_tsub_of_add_le_left ( by linarith );
           · linarith;
           · exact ENNReal.natCast_ne_top _;
         · exact fun a a => ENNReal.natCast_ne_top G.m;
-      · simp +decide [ div_eq_inv_mul, MeasureTheory.Measure.count_apply ];
-        rw [ ENNReal.div_eq_inv_mul, Set.encard_eq_coe_toFinset_card ] ; aesop;
     · exact le_trans ( Finset.card_le_univ _ ) ( by simp +decide )
 
 end ZeroCheck

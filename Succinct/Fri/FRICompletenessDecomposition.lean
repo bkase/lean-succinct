@@ -127,7 +127,7 @@ lemma coeffsEven_eval
     reedSolomonEval (fun j => eval_points j ^ 2) (coeffsEven coeffs) i =
     ∑ j : Fin n with j.val % 2 = 0, coeffs j * (eval_points i) ^ j.val := by
   unfold SuccinctProofs.reedSolomonEval SuccinctProofs.coeffsEven
-  refine' Finset.sum_bij (fun j _ => ⟨2 * j, by omega⟩) _ _ _ _ <;> simp +decide
+  refine Finset.sum_bij (fun j _ => ⟨2 * j, by omega⟩) ?_ ?_ ?_ ?_ <;> simp +decide
   · exact fun a₁ a₂ h => Fin.ext h
   · intro b hb
     use ⟨b.val / 2, by omega⟩
@@ -156,7 +156,7 @@ lemma coeffsOdd_eval
   unfold SuccinctProofs.coeffsOdd
   unfold SuccinctProofs.reedSolomonEval
   simp +decide only [Finset.mul_sum _ _ _]
-  refine' Finset.sum_bij (fun j _ => ⟨2 * j + 1, by linarith [Fin.is_lt j, Nat.div_mul_le_self n 2]⟩) _ _ _ _ <;> simp +decide [Fin.ext_iff]
+  refine Finset.sum_bij (fun j _ => ⟨2 * j + 1, by linarith [Fin.is_lt j, Nat.div_mul_le_self n 2]⟩) ?_ ?_ ?_ ?_ <;> simp +decide [Fin.ext_iff]
   · exact fun b hb => ⟨⟨b / 2, by omega⟩, by linarith [Nat.mod_add_div b 2]⟩
   · exact fun a => by ring
 
@@ -386,7 +386,7 @@ lemma even_coeffs_eval_at_square
     let p_even := fun j : Fin ((n + 1) / 2) => coeffs ⟨2 * j.val, by have h2 : j.val < (n + 1) / 2 := j.2; omega⟩
     ∑ j : Fin ((n + 1) / 2), p_even j * (ω ^ 2) ^ (j.val) =
     ∑ j : Fin n with j.val % 2 = 0, coeffs j * ω ^ (j.val) := by
-  refine' Finset.sum_bij ( fun j _ => ⟨ 2 * j, by linarith [ Fin.is_lt j, Nat.div_mul_le_self ( n + 1 ) 2 ] ⟩ ) _ _ _ _ <;> simp +decide;
+  refine Finset.sum_bij ( fun j _ => ⟨ 2 * j, by linarith [ Fin.is_lt j, Nat.div_mul_le_self ( n + 1 ) 2 ] ⟩ ) ?_ ?_ ?_ ?_ <;> simp +decide;
   · exact fun a₁ a₂ h => Fin.ext h;
   · exact fun b hb => ⟨ ⟨ b / 2, by omega ⟩, by congr; linarith [ Nat.mod_add_div b 2 ] ⟩;
   · exact fun a => Or.inl ( by ring )
@@ -403,7 +403,7 @@ lemma odd_coeffs_eval_at_square
     let p_odd := fun j : Fin (n / 2) => coeffs ⟨2 * j.val + 1, by have h2 : j.val < n / 2 := j.2; omega⟩
     ∑ j : Fin (n / 2), p_odd j * (ω ^ 2) ^ (j.val) =
     ∑ j : Fin n with j.val % 2 = 1, coeffs j * ω ^ (j.val - 1) := by
-  refine' Finset.sum_bij ( fun j _ => ⟨ 2 * j + 1, by omega ⟩ ) _ _ _ _ <;> simp +decide [ Nat.add_mod ];
+  refine Finset.sum_bij ( fun j _ => ⟨ 2 * j + 1, by omega ⟩ ) ?_ ?_ ?_ ?_ <;> simp +decide [ Nat.add_mod ];
   · exact fun a₁ a₂ h => Fin.ext h;
   · intro b hb
     use ⟨b.val / 2, by omega⟩

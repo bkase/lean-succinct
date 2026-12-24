@@ -297,10 +297,10 @@ theorem hadamard_distance :
   -- Proof adapted from Aristotle's complete proof in HadamardDistanceGated_PROVED.lean
   rcases n with ( _ | n ) <;> simp +decide [ Fintype.card_pi ];
   · unfold distance; simp +decide [ weightVec, encode, hadamardCode, funext_iff ];
-  · refine' le_antisymm _ _;
-    · refine' csInf_le _ _;
+  · refine le_antisymm ?_ ?_;
+    · refine csInf_le ?_ ?_;
       · exact ⟨ 0, fun w hw => hw.choose_spec.2.symm ▸ Nat.zero_le _ ⟩;
-      · refine' ⟨ fun i => if i = 0 then 1 else 0, _, _ ⟩ <;> simp +decide [ weightVec, encode, hadamardCode, funext_iff ];
+      · refine ⟨ fun i => if i = 0 then 1 else 0, ?_, ?_ ⟩ <;> simp +decide [ weightVec, encode, hadamardCode, funext_iff ];
         · exact fun h => by simpa using congr_fun h 0;
         · -- The set of vectors where the first component is zero has cardinality Fintype.card F ^ n.
           have h_card_zero : Fintype.card {x : Fin (Fintype.card (Fin (n + 1) → F)) // (hadamardCode (F := F) (n := n + 1)).G x 0 = 0} = Fintype.card F ^ n := by
@@ -317,8 +317,8 @@ theorem hadamard_distance :
                   (fun x => if (hadamardCode (F := F) (n := n + 1)).G x 0 = 0 then 1 else 0)
                   (fun x => if x 0 = 0 then 1 else 0) (congrFun rfl);
           rw [ h_card_zero ];
-    · refine' le_csInf _ _ <;> norm_num;
-      · refine' ⟨ _, ⟨ fun i => if i = 0 then 1 else 0, _, rfl ⟩ ⟩ ; simp +decide [ funext_iff ];
+    · refine le_csInf ?_ ?_ <;> norm_num;
+      · refine ⟨ _, ⟨ fun i => if i = 0 then 1 else 0, _, rfl ⟩ ⟩ ; simp +decide [ funext_iff ];
       · intro b x hx hb
         have h_card : (Finset.univ.filter (fun i : Fin (Fintype.card (Fin (n + 1) → F)) => ∑ j : Fin (n + 1), (hadamardCode (F := F) (n := n + 1)).G i j * x j = 0)).card ≤ Fintype.card F ^ n := by
           set S := Finset.univ.filter (fun y : Fin (n + 1) → F => ∑ j : Fin (n + 1), y j * x j = 0) with hS_def
@@ -332,7 +332,7 @@ theorem hadamard_distance :
             have h_card_S : S.card ≤ Finset.card (Finset.image (fun y : Fin (n + 1) → F => fun i : Fin n => y (Fin.succAbove j i)) S) := by
               rw [ Finset.card_image_of_injOn ];
               intro y hy y' hy' h_eq; specialize h_unique y ( Finset.mem_filter.mp hy |>.2 ) y' ( Finset.mem_filter.mp hy' |>.2 ) ; simp_all +decide [ funext_iff, Fin.succAbove_ne ] ;
-              refine' h_unique fun i hi => _;
+              refine h_unique fun i hi => ?_;
               cases' Fin.exists_succAbove_eq hi with k hk ; aesop;
             exact h_card_S.trans ( le_trans ( Finset.card_le_univ _ ) ( by simp +decide [ Finset.card_univ ] ) );
           convert hS_card using 1;
