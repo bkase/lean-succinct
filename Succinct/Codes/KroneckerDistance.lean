@@ -39,7 +39,7 @@ lemma support_product_card {A B : Type*} [Fintype A] [Fintype B]
     Fintype.card {p : A × B | f p.1 * g p.2 ≠ 0} =
     Fintype.card {a : A | f a ≠ 0} * Fintype.card {b : B | g b ≠ 0} := by
   rw [← Fintype.card_prod]
-  refine' Fintype.card_congr _
+  refine Fintype.card_congr ?_
   exact ⟨fun p => ⟨⟨p.val.1, by aesop⟩, ⟨p.val.2, by aesop⟩⟩, fun p => ⟨⟨p.1.val, p.2.val⟩, by aesop⟩, fun p => rfl, fun p => rfl⟩
 
 /-- **Helper 1**: Kronecker product of two vectors.

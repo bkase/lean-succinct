@@ -41,6 +41,6 @@ theorem multi_sample_sparsity_check (x : Vec F n) (q t : ℕ) :
     simp only [Succinct.Prob.ProbImpEv, hx, Set.ofPred_false, Set.compl_empty,
       Set.inter_univ] at hs ⊢
     rw [uniform_samples_zero]
-    simpa only [Nat.cast_add, Nat.cast_one] using pow_le_pow_left' hs t
+    simpa only [Nat.cast_add, Nat.cast_one] using pow_le_pow_left hs t
 
 end SuccinctProofs

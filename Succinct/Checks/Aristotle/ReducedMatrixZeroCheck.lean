@@ -89,7 +89,7 @@ theorem reduced_matrix_zero_check_bound
       (uniformOn (Set.univ : Set (Fin t → Fin m))) { ω | ∀ i, check (ω i) } ≤ (1 - d / m) ^ t := by
   intro check hcheck; specialize hcheck; simp_all +decide [ ProbabilityTheory.uniformOn ] ;
   simp_all +decide [ Set.indicator_apply, ProbabilityTheory.cond ];
-  refine' le_trans _ ( pow_le_pow_left' hcheck t );
+  refine le_trans ?_ ( pow_le_pow_left hcheck t );
   simp +decide [ mul_pow, ENNReal.mul_inv ];
   rw [ ENNReal.inv_pow ];
   erw [ MeasureTheory.Measure.count_apply, MeasureTheory.Measure.count_apply ];

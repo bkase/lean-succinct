@@ -208,7 +208,7 @@ lemma unique_decoding_radius
   rcases h_close with ⟨Y, hY, hdist⟩
   have hY2 : nonZeroRows (X - Y) ≤ q := by
     rwa [nonZeroRows_sub_eq_hammingDist]
-  refine' ⟨Y, ⟨X - Y, ?_, hY, hY2⟩, ?_⟩
+  refine ⟨Y, ⟨X - Y, ?_, hY, hY2⟩, ?_⟩
   · simp
   · intro Y' hY'
     rcases hY' with ⟨Ξ', h_eq, hY'_in_V, h_Ξ'_rows⟩
